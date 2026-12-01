@@ -103,3 +103,19 @@ def get_ohlcv(instrument_name="BTC-PERPETUAL", resolution=1440, start_ms=None, e
         "volume": result["volume"],
     })
     return df
+
+
+def get_funding_rate_history(instrument_name="BTC-PERPETUAL", start_ms=None, end_ms=None):
+    if end_ms is None:
+        end_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    if start_ms is None:
+        start_ms = end_ms - 365 * 24 * 3600 * 1000
+    rows = _get("get_funding_rate_history", {
+        "instrument_name": instrument_name,
+        "start_timestamp": start_ms,
+        "end_timestamp": end_ms,
+    })
+    df = pd.DataFrame(rows)
+    if not df.empty and "timestamp" in df.columns:
+        df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+    return df
