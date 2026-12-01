@@ -27,3 +27,14 @@ Yahoo data is unofficial and revises Adj Close over time; delisted tickers have 
 ## Sources
 
 yfinance docs; SQLite UPSERT docs; CRSP adjustment-factor method; pandas `pct_change` / rolling docs.
+
+## Microstructure layer
+
+Beyond OHLCV plumbing, the pipeline computes daily microstructure features most pipelines skip (`market_data/microstructure.py`):
+
+- **Corwin-Schultz (2012) spread** from daily high-low ranges — a usable transaction-cost proxy when you only have daily bars.
+- **Roll (1984) spread** from the negative autocovariance of price changes.
+- **Amihud (2002) illiquidity** — |return| per dollar traded, 21-day rolling.
+- **Kyle (1985) lambda** — rolling regression of price changes on signed volume (tick-rule signing), a daily price-impact proxy.
+
+These feed realistic cost models in the backtests instead of a flat bps assumption.
