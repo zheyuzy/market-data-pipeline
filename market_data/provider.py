@@ -4,36 +4,29 @@ import logging
 from datetime import date, datetime, timezone
 
 import pandas as pd
-import yfinance as yf
+
+from .alpaca_client import get_bars
 
 log = logging.getLogger(__name__)
 
-
-def _normalize(df: pd.DataFrame, ticker: str, ingested_at: str) -> pd.DataFrame:
-    cols = ["ticker", "date", "open", "high", "low", "close", "adj_close", "volume", "dividends", "stock_splits", "ingested_at"]
-    if df is None or df.empty:
-        return pd.DataFrame(columns=cols)
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
-    out = df.rename(columns={"Open": "open", "High": "high", "Low": "low", "Close": "close", "Adj Close": "adj_close", "Volume": "volume", "Dividends": "dividends", "Stock Splits": "stock_splits"}).copy()
-    out.index = pd.to_datetime(out.index)
-    out = out.reset_index().rename(columns={"Date": "date", "Datetime": "date"})
-    out["date"] = pd.to_datetime(out["date"]).dt.strftime("%Y-%m-%d")
-    out["ticker"] = ticker
-    out["ingested_at"] = ingested_at
-    for c in ("open", "high", "low", "close", "adj_close", "volume"):
-        if c not in out:
-            out[c] = pd.NA
-    for c in ("dividends", "stock_splits"):
-        if c not in out:
-            out[c] = 0.0
-    return out[cols]
+COLS = ["ticker", "date", "open", "high", "low", "close", "adj_close", "volume", "dividends", "stock_splits", "ingested_at"]
 
 
 def fetch_ticker(ticker: str, start: date, end: date) -> pd.DataFrame:
     ingested_at = datetime.now(timezone.utc).isoformat()
-    hist = yf.Ticker(ticker).history(start=start.isoformat(), end=end.isoformat(), auto_adjust=False, actions=True, repair=True)
-    return _normalize(hist, ticker, ingested_at)
+    raw = get_bars(ticker, start.isoformat(), end.isoformat(), adjustment="raw")
+    adj = get_bars(ticker, start.isoformat(), end.isoformat(), adjustment="all")
+    if raw.empty:
+        return pd.DataFrame(columns=COLS)
+    out = raw.rename(columns={"symbol": "ticker"}).copy()
+    adj_close = adj.set_index("timestamp")["close"].rename("adj_close")
+    out = out.set_index("timestamp").join(adj_close).reset_index()
+    out["date"] = pd.to_datetime(out["timestamp"]).dt.strftime("%Y-%m-%d")
+    out["dividends"] = 0.0
+    out["stock_splits"] = 0.0
+    out["ingested_at"] = ingested_at
+    out["adj_close"] = out["adj_close"].fillna(out["close"])
+    return out[COLS]
 
 
 def fetch_many(tickers: list[str], start: date, end: date) -> pd.DataFrame:
