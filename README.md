@@ -38,3 +38,12 @@ Beyond OHLCV plumbing, the pipeline computes daily microstructure features most 
 - **Kyle (1985) lambda** — rolling regression of price changes on signed volume (tick-rule signing), a daily price-impact proxy.
 
 These feed realistic cost models in the backtests instead of a flat bps assumption.
+
+## BTC sidekick (Deribit)
+
+`btc_sidekick/` extends the pipeline to crypto using Deribit's public API (no key required):
+
+- `deribit.py` — client for the BTC option chain (mark IV, bid/ask, open interest), DVOL volatility index, historical volatility and perp OHLCV.
+- `pipeline.py` — snapshots the option chain and OHLCV into SQLite (`btc_option_chain`, `btc_ohlcv`) and computes the same microstructure features (Corwin-Schultz, Kyle lambda) on BTC.
+
+Crypto trades 24/7, so annualisation uses 365 days and there are no corporate actions — the adjustment logic that matters for equities is replaced by funding/settlement awareness on perps.
